@@ -1,0 +1,27 @@
+version: "3.9"
+
+services:
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes --appendfsync everysec
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  server:
+    build: .
+    environment:
+      REDIS_ADDR: redis:6379
+      GRPC_ADDR: :50051
+      METRICS_ADDR: :9090
+    ports:
+      - "50051:50051"
+      - "9090:9090"
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
