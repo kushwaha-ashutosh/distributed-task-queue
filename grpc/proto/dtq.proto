@@ -1,0 +1,40 @@
+syntax = "proto3";
+package dtq;
+option go_package = "github.com/shali/dtq/grpc/proto";
+
+service TaskQueue {
+  rpc Submit(SubmitRequest) returns (SubmitResponse);
+  rpc GetJobStatus(GetJobStatusRequest) returns (GetJobStatusResponse);
+  rpc Cancel(CancelRequest) returns (CancelResponse);
+}
+
+message SubmitRequest {
+  string queue   = 1;
+  bytes  payload = 2;
+  int32  priority      = 3;
+  int32  max_attempts  = 4;
+  int64  delay_ms      = 5;
+}
+
+message SubmitResponse {
+  string job_id = 1;
+}
+
+message GetJobStatusRequest {
+  string job_id = 1;
+}
+
+message GetJobStatusResponse {
+  string job_id   = 1;
+  string state    = 2;
+  int32  attempts = 3;
+  string last_err = 4;
+}
+
+message CancelRequest {
+  string job_id = 1;
+}
+
+message CancelResponse {
+  bool cancelled = 1;
+}
