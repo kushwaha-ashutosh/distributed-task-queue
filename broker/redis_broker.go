@@ -17,9 +17,12 @@ const (
 	keyReady    = "q:ready"
 	keyDelayed  = "q:delayed"
 	keyInflight = "q:inflight"
-	keyDead     = "q:dead"
-	keyCount    = "q:count"
-	jobPrefix   = "job:"
+	keyDead          = "q:dead"
+	keyCount         = "q:count"
+	keyStatsCompleted = "q:stats:completed"
+	keyStatsFailed    = "q:stats:failed"
+	keyStatsDead      = "q:stats:dead"
+	jobPrefix        = "job:"
 
 	promoteBatch = 100
 	reapBatch    = 100
@@ -139,7 +142,7 @@ func (b *RedisBroker) Claim(ctx context.Context, visibilityTimeout int64) (*Job,
 }
 
 func (b *RedisBroker) Ack(ctx context.Context, jobID string) error {
-	keys := []string{keyInflight, keyCount, jobKey(jobID)}
+	keys := []string{keyInflight, keyCount, jobKey(jobID), keyStatsCompleted}
 	return b.ack.Run(ctx, b.rdb, keys, jobID).Err()
 }
 
@@ -151,7 +154,7 @@ func (b *RedisBroker) Reschedule(ctx context.Context, jobID string, errMsg strin
 	backoffMs := computeBackoffMs(b.baseBack, job.Attempts)
 	dueMs := b.clk.Now().UnixMilli() + backoffMs
 
-	keys := []string{keyInflight, keyDelayed, keyDead, keyCount, jobKey(jobID)}
+	keys := []string{keyInflight, keyDelayed, keyDead, keyCount, jobKey(jobID), keyStatsFailed, keyStatsDead}
 	args := []interface{}{jobID, job.Attempts, job.MaxAttempts, backoffMs, dueMs, errMsg}
 	return b.reschedule.Run(ctx, b.rdb, keys, args...).Err()
 }
@@ -206,19 +209,29 @@ func (b *RedisBroker) ReapExpired(ctx context.Context) (int, error) {
 
 func (b *RedisBroker) Depths(ctx context.Context) (map[string]int64, error) {
 	pipe := b.rdb.Pipeline()
-	readyCmd := pipe.ZCard(ctx, keyReady)
-	delCmd := pipe.ZCard(ctx, keyDelayed)
-	infCmd := pipe.ZCard(ctx, keyInflight)
-	deadCmd := pipe.LLen(ctx, keyDead)
+	readyCmd     := pipe.ZCard(ctx, keyReady)
+	delCmd        := pipe.ZCard(ctx, keyDelayed)
+	infCmd        := pipe.ZCard(ctx, keyInflight)
+	deadCmd       := pipe.LLen(ctx, keyDead)
+	completedCmd  := pipe.Get(ctx, keyStatsCompleted)
+	failedCmd     := pipe.Get(ctx, keyStatsFailed)
+	totalDeadCmd  := pipe.Get(ctx, keyStatsDead)
 	_, err := pipe.Exec(ctx)
-	if err != nil {
+	if err != nil && err != redis.Nil {
 		return nil, err
 	}
+	toInt := func(cmd *redis.StringCmd) int64 {
+		v, _ := cmd.Int64()
+		return v
+	}
 	return map[string]int64{
-		"ready":    readyCmd.Val(),
-		"delayed":  delCmd.Val(),
-		"inflight": infCmd.Val(),
-		"dead":     deadCmd.Val(),
+		"ready":              readyCmd.Val(),
+		"delayed":            delCmd.Val(),
+		"inflight":           infCmd.Val(),
+		"dead":               deadCmd.Val(),
+		"total_completed":    toInt(completedCmd),
+		"total_failed":       toInt(failedCmd),
+		"total_dead":         toInt(totalDeadCmd),
 	}, nil
 }
 

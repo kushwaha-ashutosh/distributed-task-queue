@@ -72,7 +72,7 @@ function Btn({ children, onClick, variant, disabled, type, small }) {
 }
 
 export default function App() {
-  const [depths, setDepths] = useState({ ready: 0, delayed: 0, inflight: 0, dead: 0 })
+  const [depths, setDepths] = useState({ ready: 0, delayed: 0, inflight: 0, dead: 0, total_completed: 0, total_failed: 0, total_dead: 0 })
   const [history, setHistory] = useState([])
   const [dlqJobs, setDlqJobs] = useState([])
   const [toast, setToast] = useState(null)
@@ -176,6 +176,22 @@ export default function App() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 16, marginBottom: 24 }}>
         {[['Ready', 'ready', C.ready], ['Delayed', 'delayed', C.delayed], ['In-flight', 'inflight', C.inflight], ['Dead', 'dead', C.dead]].map(([label, key, color]) => (
           <Card key={key}><StatBox label={label} value={depths[key]} color={color} /></Card>
+        ))}
+      </div>
+
+      {/* Persistent counters (survive restarts) */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 16, marginBottom: 24 }}>
+        {[
+          ['Total Completed ✓', 'total_completed', '#22c55e'],
+          ['Total Failed ✗',    'total_failed',    C.delayed],
+          ['Total Dead ☠',      'total_dead',      C.dead],
+        ].map(([label, key, color]) => (
+          <Card key={key}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <StatBox label={label} value={depths[key]} color={color} />
+              <span style={{ fontSize: 11, color: C.muted, alignSelf: 'flex-end', paddingBottom: 8 }}>persists across restarts</span>
+            </div>
+          </Card>
         ))}
       </div>
 

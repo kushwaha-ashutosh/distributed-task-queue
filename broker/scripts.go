@@ -53,25 +53,29 @@ return redis.call('HGETALL', key)
 `
 
 const luaAck = `
--- KEYS[1] = q:inflight   KEYS[2] = q:count   KEYS[3] = job key
+-- KEYS[1] = q:inflight   KEYS[2] = q:count   KEYS[3] = job key   KEYS[4] = q:stats:completed
 redis.call('ZREM', KEYS[1], ARGV[1])
 redis.call('DEL', KEYS[3])
 redis.call('DECR', KEYS[2])
+redis.call('INCR', KEYS[4])
 return 1
 `
 
 const luaReschedule = `
 -- KEYS[1]=q:inflight KEYS[2]=q:delayed KEYS[3]=q:dead KEYS[4]=q:count KEYS[5]=job key
+-- KEYS[6]=q:stats:failed  KEYS[7]=q:stats:dead
 -- ARGV[1]=jobID  ARGV[2]=attempts  ARGV[3]=maxAttempts
 -- ARGV[4]=backoffMs  ARGV[5]=dueMs  ARGV[6]=errMsg
 redis.call('ZREM', KEYS[1], ARGV[1])
 redis.call('HSET', KEYS[5], 'last_err', ARGV[6])
+redis.call('INCR', KEYS[6])
 local attempts = tonumber(ARGV[2])
 local maxAtt   = tonumber(ARGV[3])
 if attempts >= maxAtt then
   redis.call('HSET', KEYS[5], 'state', 'dead')
   redis.call('RPUSH', KEYS[3], ARGV[1])
   redis.call('DECR', KEYS[4])
+  redis.call('INCR', KEYS[7])
   return 'dead'
 end
 redis.call('HSET', KEYS[5], 'state', 'delayed')
