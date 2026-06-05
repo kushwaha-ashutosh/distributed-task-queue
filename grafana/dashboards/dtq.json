@@ -1,0 +1,92 @@
+{
+  "title": "DTQ — Distributed Task Queue",
+  "uid": "dtq-main",
+  "version": 1,
+  "schemaVersion": 39,
+  "refresh": "5s",
+  "time": { "from": "now-15m", "to": "now" },
+  "panels": [
+    {
+      "id": 1, "type": "stat", "title": "Jobs Completed (total)",
+      "gridPos": { "x": 0, "y": 0, "w": 4, "h": 4 },
+      "targets": [{ "datasource": "Prometheus", "expr": "dtq_jobs_completed_total", "refId": "A" }],
+      "options": { "colorMode": "background", "graphMode": "area" },
+      "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "green" }, "thresholds": { "steps": [{ "value": 0, "color": "green" }] } } }
+    },
+    {
+      "id": 2, "type": "stat", "title": "Jobs Dead (total)",
+      "gridPos": { "x": 4, "y": 0, "w": 4, "h": 4 },
+      "targets": [{ "datasource": "Prometheus", "expr": "dtq_jobs_dead_total", "refId": "A" }],
+      "options": { "colorMode": "background", "graphMode": "area" },
+      "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "red" }, "thresholds": { "steps": [{ "value": 0, "color": "red" }] } } }
+    },
+    {
+      "id": 3, "type": "stat", "title": "Jobs Failed (total)",
+      "gridPos": { "x": 8, "y": 0, "w": 4, "h": 4 },
+      "targets": [{ "datasource": "Prometheus", "expr": "dtq_jobs_failed_total", "refId": "A" }],
+      "options": { "colorMode": "background" },
+      "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "orange" } } }
+    },
+    {
+      "id": 4, "type": "stat", "title": "Jobs Retried (total)",
+      "gridPos": { "x": 12, "y": 0, "w": 4, "h": 4 },
+      "targets": [{ "datasource": "Prometheus", "expr": "dtq_jobs_retried_total", "refId": "A" }],
+      "options": { "colorMode": "background" },
+      "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "yellow" } } }
+    },
+    {
+      "id": 5, "type": "stat", "title": "Goroutines",
+      "gridPos": { "x": 16, "y": 0, "w": 4, "h": 4 },
+      "targets": [{ "datasource": "Prometheus", "expr": "dtq_goroutines", "refId": "A" }],
+      "options": { "colorMode": "background" },
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "steps": [{ "value": 0, "color": "green" }, { "value": 200, "color": "yellow" }, { "value": 500, "color": "red" }] } } }
+    },
+    {
+      "id": 10, "type": "timeseries", "title": "Queue Depths",
+      "gridPos": { "x": 0, "y": 4, "w": 16, "h": 8 },
+      "targets": [
+        { "datasource": "Prometheus", "expr": "dtq_queue_depth_ready",    "legendFormat": "ready",    "refId": "A" },
+        { "datasource": "Prometheus", "expr": "dtq_queue_depth_delayed",  "legendFormat": "delayed",  "refId": "B" },
+        { "datasource": "Prometheus", "expr": "dtq_queue_depth_inflight", "legendFormat": "inflight", "refId": "C" },
+        { "datasource": "Prometheus", "expr": "dtq_queue_depth_dead",     "legendFormat": "dead",     "refId": "D" }
+      ],
+      "fieldConfig": {
+        "defaults": { "custom": { "lineWidth": 2, "fillOpacity": 15 } },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "ready" },    "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#6366f1" } }] },
+          { "matcher": { "id": "byName", "options": "delayed" },  "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#f59e0b" } }] },
+          { "matcher": { "id": "byName", "options": "inflight" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#10b981" } }] },
+          { "matcher": { "id": "byName", "options": "dead" },     "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#ef4444" } }] }
+        ]
+      }
+    },
+    {
+      "id": 11, "type": "timeseries", "title": "Throughput (rate/s)",
+      "gridPos": { "x": 16, "y": 4, "w": 8, "h": 8 },
+      "targets": [
+        { "datasource": "Prometheus", "expr": "rate(dtq_jobs_completed_total[30s])", "legendFormat": "completed/s", "refId": "A" },
+        { "datasource": "Prometheus", "expr": "rate(dtq_jobs_failed_total[30s])",    "legendFormat": "failed/s",    "refId": "B" }
+      ]
+    },
+    {
+      "id": 20, "type": "timeseries", "title": "Job Execution Latency (p50/p95/p99)",
+      "gridPos": { "x": 0, "y": 12, "w": 12, "h": 7 },
+      "targets": [
+        { "datasource": "Prometheus", "expr": "histogram_quantile(0.50, rate(dtq_job_execution_seconds_bucket[1m]))", "legendFormat": "p50", "refId": "A" },
+        { "datasource": "Prometheus", "expr": "histogram_quantile(0.95, rate(dtq_job_execution_seconds_bucket[1m]))", "legendFormat": "p95", "refId": "B" },
+        { "datasource": "Prometheus", "expr": "histogram_quantile(0.99, rate(dtq_job_execution_seconds_bucket[1m]))", "legendFormat": "p99", "refId": "C" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    },
+    {
+      "id": 21, "type": "timeseries", "title": "Goroutine count (leak detector)",
+      "gridPos": { "x": 12, "y": 12, "w": 12, "h": 7 },
+      "targets": [
+        { "datasource": "Prometheus", "expr": "dtq_goroutines", "legendFormat": "goroutines", "refId": "A" }
+      ],
+      "fieldConfig": {
+        "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "steps": [{ "value": 0, "color": "green" }, { "value": 200, "color": "yellow" }, { "value": 500, "color": "red" }] } }
+      }
+    }
+  ]
+}

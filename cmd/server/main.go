@@ -16,6 +16,7 @@ import (
 	"google.golang.org/grpc/keepalive"
 
 	"github.com/redis/go-redis/v9"
+	"github.com/shali/dtq/api"
 	"github.com/shali/dtq/broker"
 	grpcserver "github.com/shali/dtq/grpc"
 	pb "github.com/shali/dtq/grpc/proto"
@@ -132,6 +133,13 @@ func main() {
 	// Metrics HTTP server
 	mux := http.NewServeMux()
 	mux.Handle("/metrics", metrics.Handler())
+	// JSON REST bridge for the frontend
+	mux.Handle("/api/", api.Handler(b, log))
+	// Serve the compiled React frontend (embedded or from ./dist)
+	distDir := getenv("FRONTEND_DIR", "./dist")
+	if fi, err := os.Stat(distDir); err == nil && fi.IsDir() {
+		mux.Handle("/", http.FileServer(http.Dir(distDir)))
+	}
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		if err := rdb.Ping(r.Context()).Err(); err != nil {
 			http.Error(w, "redis unavailable", http.StatusServiceUnavailable)
